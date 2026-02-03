@@ -1,0 +1,22 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Fondo morado -->
+  <rect width="1024" height="1024" fill="#5D4295"/>
+  
+  <!-- Logo centrado -->
+  <g transform="translate(312, 312)">
+    <!-- Rectángulo superior verde -->
+    <rect width="400" height="300" fill="#99B544" rx="40"/>
+    
+    <!-- Rectángulo inferior azul -->
+    <rect y="300" width="400" height="100" fill="#1E2A5E" rx="0"/>
+    
+    <!-- Curva decorativa blanca -->
+    <ellipse cx="200" cy="277" rx="250" ry="30" fill="white" transform="rotate(-3 200 277)"/>
+    
+    <!-- Texto SQM -->
+    <text x="200" y="190" font-family="Arial, sans-serif" font-size="110" font-weight="bold" fill="white" text-anchor="middle" letter-spacing="-6">SQM</text>
+    
+    <!-- Texto QR Device -->
+    <text x="200" y="230" font-family="Arial, sans-serif" font-size="22" font-weight="bold" font-style="italic" fill="#1E2A5E" text-anchor="middle" letter-spacing="1">QR DEVICE</text>
+  </g>
+</svg>

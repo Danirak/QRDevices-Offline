@@ -1,0 +1,8 @@
+{
+  "name": "SQM QR Devices",
+  "description": "Mobile web application for scanning device QR codes, verifying their identity, and updating their geolocation coordinates.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}

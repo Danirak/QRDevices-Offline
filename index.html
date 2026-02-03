@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>SQM QR Devices</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: "#5D4295",
+              secondary: "#99B544",
+              tertiary: "#1E2A5E",
+              danger: "#c30f0e",
+              background: "#F3F4F6",
+              surface: "#FFFFFF",
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            animation: {
+              'scan-line': 'scan 2s linear infinite',
+            },
+            keyframes: {
+              scan: {
+                '0%': { transform: 'translateY(0)' },
+                '100%': { transform: 'translateY(256px)' }, // Adjust based on frame height
+              }
+            }
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #f3f4f6;
+        -webkit-font-smoothing: antialiased;
+      }
+      /* Mobile container simulation */
+      #root {
+        height: 100vh;
+        width: 100vw;
+        display: flex;
+        justify-content: center;
+        background-color: #111;
+      }
+      .app-container {
+        width: 100%;
+        max-width: 430px; /* Max mobile width */
+        height: 100%;
+        background-color: #F3F4F6;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      /* Estilos para el escáner de códigos de barras */
+      body.barcode-scanner-active {
+        background: transparent !important;
+      }
+      body.barcode-scanner-active .app-container {
+        background: transparent !important;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react": "https://esm.sh/react@^19.2.4",
+    "react/": "https://esm.sh/react@^19.2.4/",
+    "react-router-dom": "https://esm.sh/react-router-dom@^7.13.0",
+    "lucide-react": "https://esm.sh/lucide-react@^0.563.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
