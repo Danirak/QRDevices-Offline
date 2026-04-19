@@ -1,22 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
+import { Button } from '../components/Button';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Zap, Camera as CameraIcon } from 'lucide-react';
-import { apiService } from '../services/apiService';
+import { useAuth } from '../App';
+import { ChevronLeft, MapPin, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
 import { Html5Qrcode } from 'html5-qrcode';
+import { localStorageService } from '../services/localStorageService';
+import { Coordinates } from '../types';
 
 export const QRScannerScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [errorModalOpen, setErrorModalOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [flashOn, setFlashOn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [isNative] = useState(Capacitor.isNativePlatform());
   const [cameraStarted, setCameraStarted] = useState(false);
+  
+  // Estados para modal de confirmación (modo offline)
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [scannedCloudId, setScannedCloudId] = useState('');
+  const [currentLocation, setCurrentLocation] = useState<Coordinates | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [existingDeviceId, setExistingDeviceId] = useState<string | null>(null);
 
   // Initialize Scanner
   useEffect(() => {
@@ -44,20 +54,36 @@ export const QRScannerScreen: React.FC = () => {
         console.log('✅ Escáner QR iniciado');
       } catch (err) {
         console.error('❌ Error al iniciar escáner:', err);
-        setErrorMessage('No se pudo acceder a la cámara. Verifica los permisos.');
-        setErrorModalOpen(true);
+        setCameraStarted(false);
+        // No mostrar modal de error, solo mensaje en consola
+        // El usuario puede usar los botones de simulación en modo desarrollo
+        console.warn('💡 Usa los botones de simulación en la parte inferior para probar');
       }
     };
 
     startScanner();
 
     return () => {
-      // Cleanup
-      if (scannerRef.current) {
-        scannerRef.current.stop().catch(console.error);
-      }
+      // Cleanup - solo detener si el scanner está corriendo
+      const stopScanner = async () => {
+        if (scannerRef.current) {
+          try {
+            const state = await scannerRef.current.getState();
+            if (state === 2) { // 2 = SCANNING state
+              await scannerRef.current.stop();
+              console.log('✅ Scanner detenido correctamente');
+            }
+          } catch (err) {
+            // Ignorar errores al detener
+            console.log('ℹ️ Scanner ya estaba detenido');
+          }
+        }
+      };
+      
+      stopScanner();
+      
       if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+        stream.getTracks().forEach((track: MediaStreamTrack) => track.stop());
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,31 +107,119 @@ export const QRScannerScreen: React.FC = () => {
     if (scanning) return;
     
     setScanning(true);
-    console.log('🔍 Verificando dispositivo:', cloudId);
+    console.log('� [OFFLINE] QR Escaneado:', cloudId);
     
+    // Guardar el cloudId escaneado
+    setScannedCloudId(cloudId);
+        // Verificar si ya existe un dispositivo con el mismo cloudId
+    const existingDevices = await localStorageService.getDevices();
+    const duplicate = existingDevices.find(d => d.cloudId === cloudId);
+    
+    if (duplicate) {
+      console.log('⚠️ Dispositivo duplicado encontrado:', duplicate.id);
+      setExistingDeviceId(duplicate.id);
+    } else {
+      setExistingDeviceId(null);
+    }
+        // Obtener ubicación GPS actual
+    setLoadingLocation(true);
     try {
-      // Verificar que el dispositivo existe en la base de datos
-      await apiService.getDevice(cloudId);
+      console.log('🌍 Obteniendo ubicación GPS...');
       
-      // Si existe, navegar a los detalles
-      console.log('✅ Dispositivo encontrado, navegando...');
-      navigate(`/devices/${cloudId}`);
+      const position = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+      });
+      
+      const coords: Coordinates = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude
+      };
+      
+      setCurrentLocation(coords);
+      console.log('✅ Ubicación obtenida:', coords);
+      
+      // Mostrar modal de confirmación
+      setConfirmModalOpen(true);
+      setLoadingLocation(false);
+      setScanning(false);
     } catch (error: any) {
-      console.error('❌ Error al verificar dispositivo:', error);
-      setErrorMessage(error.message || 'QR es inválido o dispositivo no existe');
-      setErrorModalOpen(true);
+      // GPS no disponible (esperado en HTTP sin SSL)
+      console.warn('⚠️ GPS no disponible (requiere HTTPS):', error.message);
       
-      // Permitir nuevo escaneo después de mostrar error
-      setTimeout(() => {
-        setScanning(false);
-      }, 2000);
+      // Usar coordenadas fallback si GPS falla
+      const fallbackCoords: Coordinates = {
+        latitude: -20.2123,
+        longitude: -69.7833
+      };
+      
+      setCurrentLocation(fallbackCoords);
+      console.log('📍 Usando coordenadas de ejemplo -', 
+        'En producción con HTTPS se obtendrá GPS real');
+      
+      setConfirmModalOpen(true);
+      setLoadingLocation(false);
+      setScanning(false);
     }
   };
-
-  const toggleFlash = () => {
-    setFlashOn(!flashOn);
-    // Note: Web flash control requires advanced MediaStreamTrack capability
+  
+  const handleSaveOffline = async () => {
+    if (!currentLocation) return;
+    
+    // Validar coordenadas antes de guardar
+    if (Math.abs(currentLocation.latitude) > 90 || Math.abs(currentLocation.longitude) > 180) {
+      console.error('❌ Coordenadas inválidas:', currentLocation);
+      showToast('Coordenadas GPS inválidas. Intenta nuevamente.', 'error');
+      setConfirmModalOpen(false);
+      setCurrentLocation(null);
+      setScanning(false);
+      return;
+    }
+    
+    setSaving(true);
+    try {
+      console.log('💾 Guardando dispositivo offline...');
+      
+      // Si existe un duplicado, eliminarlo primero
+      if (existingDeviceId) {
+        console.log('🔄 Reemplazando dispositivo existente:', existingDeviceId);
+        await localStorageService.deleteDevice(existingDeviceId);
+      }
+      
+      // Guardar el nuevo dispositivo
+      await localStorageService.saveDevice({
+        cloudId: scannedCloudId,
+        latitude: currentLocation.latitude,
+        longitude: currentLocation.longitude
+      });
+      
+      console.log('✅ Dispositivo guardado localmente');
+      
+      const action = existingDeviceId ? 'actualizado' : 'guardado';
+      showToast(`Dispositivo ${action} correctamente`, 'success');
+      
+      // Cerrar modal y volver a home
+      setConfirmModalOpen(false);
+      setSaving(false);
+      setExistingDeviceId(null);
+      navigate('/home');
+    } catch (error: any) {
+      console.error('❌ Error guardando:', error);
+      showToast('Error al guardar el dispositivo', 'error');
+      setSaving(false);
+    }
   };
+  
+  const handleCancelScan = () => {
+    console.log('❌ Escaneo cancelado');
+    setConfirmModalOpen(false);
+    setScannedCloudId('');
+    setCurrentLocation(null);
+    setExistingDeviceId(null);
+  };
+
+
 
   return (
     <Layout hideStatusBar className="bg-black">
@@ -154,38 +268,48 @@ export const QRScannerScreen: React.FC = () => {
            {/* Bottom mask */}
            <div className="w-full flex-1 bg-black/60 backdrop-blur-[2px] flex flex-col items-center pt-8">
               <h2 className="text-white text-lg font-bold mb-2">Escanear QR</h2>
-              <p className="text-white/60 text-sm">{cameraStarted ? 'Alinea el código dentro del recuadro' : 'Iniciando cámara...'}</p>
+              <p className="text-white/60 text-sm">
+                {cameraStarted 
+                  ? 'Alinea el código dentro del recuadro' 
+                  : 'Cámara no disponible en navegador (requiere HTTPS)'}
+              </p>
+              
+              {!cameraStarted && !isNative && (
+                <p className="text-yellow-400 text-xs mt-2 max-w-xs text-center">
+                  💡 Usa los botones de simulación abajo o prueba en la app móvil
+                </p>
+              )}
               
               {/* Status indicator */}
-              {scanning && (
+              {loadingLocation && (
                 <div className="mt-4 px-4 py-2 bg-secondary/20 text-secondary rounded-lg">
-                  Verificando dispositivo...
+                  Obteniendo ubicación GPS...
                 </div>
               )}
 
               {/* Debug Tools (Only visible in development) */}
               {!isNative && (
-                <div className="mt-8 flex gap-4 opacity-70 hover:opacity-100 transition-opacity pointer-events-auto">
+                <div className="mt-8 flex gap-3 opacity-70 hover:opacity-100 transition-opacity pointer-events-auto">
                  <button 
                    onClick={() => handleScan('node-pressure-012')} 
-                   disabled={scanning}
+                   disabled={scanning || loadingLocation}
                    className="px-3 py-1 bg-green-500/20 text-green-400 text-xs rounded border border-green-500/50 disabled:opacity-50"
                  >
-                   {scanning ? 'Verificando...' : 'Simulate OK'}
+                   Sim QR-012
                  </button>
                  <button 
-                   onClick={() => handleScan('node-pressure-011')} 
-                   disabled={scanning}
+                   onClick={() => handleScan('node-sensor-099')} 
+                   disabled={scanning || loadingLocation}
                    className="px-3 py-1 bg-blue-500/20 text-blue-400 text-xs rounded border border-blue-500/50 disabled:opacity-50"
                  >
-                   Simulate N/A
+                   Sim QR-099
                  </button>
                  <button 
-                   onClick={() => handleScan('invalid-id')} 
-                   disabled={scanning}
-                   className="px-3 py-1 bg-red-500/20 text-red-400 text-xs rounded border border-red-500/50 disabled:opacity-50"
+                   onClick={() => handleScan('test-device-' + Date.now())} 
+                   disabled={scanning || loadingLocation}
+                   className="px-3 py-1 bg-purple-500/20 text-purple-400 text-xs rounded border border-purple-500/50 disabled:opacity-50"
                  >
-                   Simulate Error
+                   Sim Random
                  </button>
               </div>
               )}
@@ -193,21 +317,83 @@ export const QRScannerScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Error Modal */}
-      {errorModalOpen && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm px-6 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-sm p-8 text-center shadow-2xl transform scale-100">
-             <h3 className="text-danger font-bold text-xl mb-4 tracking-wide">ERROR</h3>
-             <p className="text-gray-600 mb-8 font-medium">{errorMessage}</p>
-             <button 
-               onClick={() => {
-                 setErrorModalOpen(false);
-                 navigate('/home');
-               }}
-               className="text-primary font-bold uppercase tracking-wider text-sm py-2 px-6 hover:bg-primary/5 rounded-lg transition-colors"
-             >
-               Cerrar
-             </button>
+      {/* Modal de Confirmación (Modo Offline) */}
+      {confirmModalOpen && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md px-6 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl w-full max-w-sm shadow-2xl transform scale-100 overflow-hidden">
+            {/* Header del modal */}
+            <div className="bg-primary px-6 py-4 relative">
+              <button 
+                onClick={handleCancelScan}
+                disabled={saving}
+                className="absolute top-4 right-4 w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center text-white hover:bg-white/20 active:scale-95 transition-all disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+              <h3 className="text-white font-bold text-lg">Dispositivo Escaneado</h3>
+              <p className="text-white/70 text-sm mt-1">Modo Offline</p>
+            </div>
+            
+            {/* Contenido del modal */}
+            <div className="p-6 space-y-4">
+              {/* ID del QR */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Código QR</h4>
+                <p className="text-gray-800 font-mono font-bold text-lg break-all">{scannedCloudId}</p>
+              </div>
+              
+              {/* Ubicación GPS */}
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <div className="flex items-center gap-2 mb-2">
+                  <MapPin size={16} className="text-secondary" />
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Ubicación GPS</h4>
+                </div>
+                {currentLocation ? (
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Latitud:</span>
+                      <span className="font-mono font-semibold text-gray-800">{currentLocation.latitude.toFixed(6)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Longitud:</span>
+                      <span className="font-mono font-semibold text-gray-800">{currentLocation.longitude.toFixed(6)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-gray-400 text-sm">Obteniendo ubicación...</p>
+                )}
+              </div>
+              
+              {/* Nota informativa - solo si hay duplicado */}
+              {existingDeviceId && (
+                <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3">
+                  <p className="text-xs font-medium text-yellow-800">
+                    ⚠️ Este dispositivo ya fue escaneado anteriormente. Al guardar, se reemplazará la ubicación anterior con la nueva.
+                  </p>
+                </div>
+              )}
+            </div>
+            
+            {/* Botones de acción */}
+            <div className="px-6 pb-6 grid grid-cols-2 gap-3">
+              <Button 
+                variant="outline" 
+                onClick={handleCancelScan}
+                disabled={saving}
+                className="font-semibold"
+              >
+                Cancelar
+              </Button>
+              <Button 
+                variant="secondary" 
+                onClick={handleSaveOffline}
+                isLoading={saving}
+                disabled={!currentLocation || saving}
+                className="font-semibold"
+              >
+                {existingDeviceId ? 'Reemplazar' : 'Guardar'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -1,12 +1,12 @@
 import React from 'react';
 import { Layout } from '../components/Layout';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Home as HomeIcon, Users, Settings, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
 
 export const DevicesListScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   return (
     <Layout className="bg-background">
       <header className="bg-primary pb-8 pt-12 px-6 rounded-b-[2.5rem] shadow-lg relative z-10">
@@ -36,6 +36,51 @@ export const DevicesListScreen: React.FC = () => {
       <div className="p-8 text-center text-gray-500 mt-10">
          <p>Lista de dispositivos (Placeholder)</p>
       </div>
+
+      {/* Bottom Nav */}
+      <nav className="bg-white border-t border-gray-100 pt-3 pb-6 px-6 shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
+        <div className="flex justify-around items-center">
+          <button 
+            onClick={() => navigate('/home')}
+            className="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors"
+          >
+            <HomeIcon size={24} />
+            <span className="text-[10px] font-medium">Inicio</span>
+          </button>
+          
+          {/* Botón Usuarios - Solo visible para admins */}
+          {user?.role === 'admin' && (
+            <button 
+              onClick={() => navigate('/users')}
+              className="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors"
+            >
+              <Users size={24} />
+              <span className="text-[10px] font-medium">Usuarios</span>
+            </button>
+          )}
+          
+          <button 
+            onClick={() => navigate('/settings')}
+            className="flex flex-col items-center gap-1 text-gray-400 hover:text-primary transition-colors"
+          >
+            <Settings size={24} />
+            <span className="text-[10px] font-medium">Ajustes</span>
+          </button>
+          <button 
+            onClick={() => {
+              if (user) {
+                logout();
+              } else {
+                navigate('/login');
+              }
+            }}
+            className="flex flex-col items-center gap-1 text-gray-400 hover:text-danger transition-colors"
+          >
+            <LogOut size={24} />
+            <span className="text-[10px] font-medium">{user ? 'Salir' : 'Entrar'}</span>
+          </button>
+        </div>
+      </nav>
     </Layout>
   );
 };

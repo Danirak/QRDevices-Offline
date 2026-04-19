@@ -73,7 +73,7 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     console.log(`🔍 Buscando usuario: ${email}`);
     const result = await pool.query(
-      'SELECT id, email, password, name FROM users WHERE email = $1',
+      'SELECT id, email, password, name, role FROM users WHERE email = $1',
       [email.toLowerCase().trim()]
     );
 
@@ -117,7 +117,8 @@ app.post('/api/auth/login', async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
-        name: user.name || 'Usuario'
+        name: user.name || 'Usuario',
+        role: user.role || 'user'
       }
     });
   } catch (error) {
@@ -219,6 +220,99 @@ app.post('/api/devices/:cloudId/location', authMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Update location error:', error);
     res.status(500).json({ error: 'Error del servidor' });
+  }
+});
+
+// POST batch update locations
+app.post('/api/devices/batch-location', authMiddleware, async (req, res) => {
+  const { devices } = req.body;
+
+  console.log('📥 Batch location update request:', { deviceCount: devices?.length });
+
+  if (!devices || !Array.isArray(devices) || devices.length === 0) {
+    return res.status(400).json({ error: 'Se requiere un array de dispositivos' });
+  }
+
+  // Validar formato de cada dispositivo
+  for (const device of devices) {
+    if (!device.cloudId || device.latitude === undefined || device.longitude === undefined) {
+      return res.status(400).json({ 
+        error: 'Cada dispositivo debe tener cloudId, latitude y longitude' 
+      });
+    }
+  }
+
+  const results = {
+    success: [],
+    errors: []
+  };
+
+  // Usar transacción para atomicidad
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
+
+    console.log(`🔄 Procesando ${devices.length} dispositivos en batch...`);
+
+    for (const device of devices) {
+      try {
+        // Primero verificar que el dispositivo existe
+        const checkResult = await client.query(
+          'SELECT id FROM devices WHERE cloud_id = $1',
+          [device.cloudId]
+        );
+
+        if (checkResult.rows.length === 0) {
+          results.errors.push({
+            cloudId: device.cloudId,
+            error: 'Dispositivo no encontrado'
+          });
+          console.log(`❌ Dispositivo no encontrado: ${device.cloudId}`);
+          continue;
+        }
+
+        // Actualizar ubicación
+        await client.query(
+          'UPDATE devices SET latitude = $1, longitude = $2, updated_at = NOW() WHERE cloud_id = $3',
+          [device.latitude, device.longitude, device.cloudId]
+        );
+
+        results.success.push(device.cloudId);
+        console.log(`✅ Ubicación actualizada: ${device.cloudId}`);
+
+      } catch (error) {
+        results.errors.push({
+          cloudId: device.cloudId,
+          error: error.message || 'Error al actualizar'
+        });
+        console.error(`❌ Error actualizando ${device.cloudId}:`, error.message);
+      }
+    }
+
+    await client.query('COMMIT');
+    console.log(`✅ Batch completado: ${results.success.length} exitosos, ${results.errors.length} errores`);
+
+    res.json({
+      success: true,
+      results: {
+        processed: results.success.length,
+        failed: results.errors.length,
+        total: devices.length,
+        successDevices: results.success,
+        errors: results.errors
+      }
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('❌ Batch transaction error:', error);
+    res.status(500).json({ 
+      error: 'Error en transacción batch',
+      details: error.message 
+    });
+  } finally {
+    client.release();
   }
 });
 

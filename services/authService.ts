@@ -31,7 +31,9 @@ export const authService = {
       return {
         id: data.user.id.toString(),
         email: data.user.email,
-        name: data.user.name
+        name: data.user.name,
+        token: data.token,
+        role: data.user.role
       };
     } catch (error) {
       console.error('❌ [AuthService] Error en login:', error);

@@ -4,11 +4,11 @@ import { Button } from '../components/Button';
 import { authService } from '../services/authService';
 import { useAuth } from '../App';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, User as UserIcon, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, User as UserIcon, Eye, EyeOff, ChevronLeft } from 'lucide-react';
 import { Preferences } from '@capacitor/preferences';
 
 export const LoginScreen: React.FC = () => {
-  const { login } = useAuth();
+  const { login, returnTo, setReturnTo } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,8 +67,12 @@ export const LoginScreen: React.FC = () => {
       
       console.log('🔷 [LoginScreen] Llamando a login del contexto...');
       login(user);
-      console.log('🔷 [LoginScreen] Navegando a /home...');
-      navigate('/home');
+      
+      // Redirigir a la ruta de origen o a home por defecto
+      const destination = returnTo || '/home';
+      console.log('🔷 [LoginScreen] Navegando a:', destination);
+      setReturnTo(null); // Limpiar returnTo después de usar
+      navigate(destination);
     } catch (err) {
       console.error('❌ [LoginScreen] Error en login:', err);
       setError('Credenciales incorrectas. Verifique sus datos.');
@@ -83,7 +87,11 @@ export const LoginScreen: React.FC = () => {
     try {
       const user = await authService.loginSSO();
       login(user);
-      navigate('/home');
+      
+      // Redirigir a la ruta de origen o a home por defecto
+      const destination = returnTo || '/home';
+      setReturnTo(null); // Limpiar returnTo después de usar
+      navigate(destination);
     } catch (err) {
       setError('Error en SSO');
     } finally {
@@ -93,6 +101,14 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <Layout hideStatusBar className="bg-primary">
+      {/* Botón de retroceso */}
+      <button 
+        onClick={() => navigate('/home')}
+        className="absolute top-12 left-6 w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center text-white backdrop-blur-md hover:bg-white/20 active:scale-95 transition-all z-50"
+      >
+        <ChevronLeft size={24} />
+      </button>
+
       <div className="flex-1 flex flex-col px-8 py-12 relative">
         {/* Background Accents */}
         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-black/20 to-transparent"></div>
