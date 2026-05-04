@@ -67,15 +67,48 @@ export const apiService = {
 
   /**
    * POST /devices/{cloudId}/location
+   * Actualiza la ubicación de un dispositivo
+   * 
+   * @param cloudId ID del dispositivo en la nube
+   * @param coordinates Objeto con latitude y longitude, o directamente lat como número
+   * @param tokenOrLng Token JWT (opcional si ya está en localStorage), o longitude si se usa firma antigua
    */
-  updateDeviceLocation: async (cloudId: string, lat: number, lng: number): Promise<boolean> => {
+  updateDeviceLocation: async (
+    cloudId: string, 
+    coordinates: { latitude: number; longitude: number } | number,
+    tokenOrLng?: string | number
+  ): Promise<boolean> => {
     const API_URL = await getApiBaseUrl();
+    
+    // Determinar parámetros según la firma usada
+    let lat: number;
+    let lng: number;
+    let token: string | undefined;
+    
+    if (typeof coordinates === 'object') {
+      // Nueva firma: (cloudId, { latitude, longitude }, token?)
+      lat = coordinates.latitude;
+      lng = coordinates.longitude;
+      token = typeof tokenOrLng === 'string' ? tokenOrLng : undefined;
+    } else {
+      // Firma antigua: (cloudId, lat, lng)
+      lat = coordinates;
+      lng = typeof tokenOrLng === 'number' ? tokenOrLng : 0;
+    }
+    
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...getAuthHeader()
+    };
+    
+    // Si se proporciona token explícito, usarlo
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
     const response = await fetch(`${API_URL}/devices/${cloudId}/location`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeader()
-      },
+      headers,
       body: JSON.stringify({
         latitude: lat,
         longitude: lng,
@@ -84,7 +117,8 @@ export const apiService = {
     });
 
     if (!response.ok) {
-      throw new Error("Error al actualizar ubicación");
+      const errorData = await response.json().catch(() => ({ error: 'Error desconocido' }));
+      throw new Error(errorData.error || "Error al actualizar ubicación");
     }
 
     return true;

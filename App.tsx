@@ -9,8 +9,10 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { ProcessReviewScreen } from './screens/ProcessReviewScreen';
 import { ProcessSummaryScreen } from './screens/ProcessSummaryScreen';
 import { UsersScreen } from './screens/UsersScreen';
+import { SyncStatusScreen } from './screens/SyncStatusScreen';
 import { Toast } from './components/Toast';
-import { User } from './types';
+import { User, SyncStatus } from './types';
+import { useNetworkStatus } from './utils/useNetworkStatus';
 
 // --- Auth Context ---
 interface AuthContextType {
@@ -26,6 +28,21 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>(null!);
 
 export const useAuth = () => useContext(AuthContext);
+
+// --- Network Context ---
+interface NetworkContextType {
+  isOnline: boolean;
+  hasBackendConnection: boolean;
+  syncStatus: SyncStatus;
+  pendingCount: number;
+  syncError: string | null;
+  triggerSync: () => Promise<void>;
+  checkConnectivity: () => Promise<void>;
+}
+
+const NetworkContext = createContext<NetworkContextType>(null!);
+
+export const useNetwork = () => useContext(NetworkContext);
 
 const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -71,6 +88,23 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   );
 };
 
+// --- Network Provider ---
+const NetworkProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  
+  const networkStatus = useNetworkStatus({
+    autoSync: true,
+    token: user?.token,
+    checkInterval: 30000
+  });
+
+  return (
+    <NetworkContext.Provider value={networkStatus}>
+      {children}
+    </NetworkContext.Provider>
+  );
+};
+
 // --- Protected Route ---
 const ProtectedRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
@@ -84,69 +118,72 @@ const ProtectedRoute: React.FC<{ children: React.ReactElement }> = ({ children }
 export default function App() {
   return (
     <AuthProvider>
-      <HashRouter>
-        <Routes>
-          {/* Punto de entrada: redirige a home */}
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          
-          {/* HomeScreen y Scanner: accesibles sin autenticación (modo offline) */}
-          <Route path="/home" element={<HomeScreen />} />
-          <Route path="/scan" element={<QRScannerScreen />} />
-          
-          {/* Login: ruta normal (no requiere autenticación) */}
-          <Route path="/login" element={<LoginScreen />} />
-          
-          {/* Rutas protegidas: requieren autenticación */}
-          <Route 
-            path="/process/review" 
-            element={
-              <ProtectedRoute>
-                <ProcessReviewScreen />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/process/summary" 
-            element={
-              <ProtectedRoute>
-                <ProcessSummaryScreen />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/devices" 
-            element={
-              <ProtectedRoute>
-                <DevicesListScreen />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/devices/:id" 
-            element={
-              <ProtectedRoute>
-                <DeviceDetailScreen />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/settings" 
-            element={
-              <ProtectedRoute>
-                <SettingsScreen />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/users" 
-            element={
-              <ProtectedRoute>
-                <UsersScreen />
-              </ProtectedRoute>
-            } 
-          />
-        </Routes>
-      </HashRouter>
+      <NetworkProvider>
+        <HashRouter>
+          <Routes>
+            {/* Punto de entrada: redirige a home */}
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            
+            {/* HomeScreen, Scanner y Settings: accesibles sin autenticación (modo offline) */}
+            <Route path="/home" element={<HomeScreen />} />
+            <Route path="/scan" element={<QRScannerScreen />} />
+            <Route path="/settings" element={<SettingsScreen />} />
+            
+            {/* Login: ruta normal (no requiere autenticación) */}
+            <Route path="/login" element={<LoginScreen />} />
+            
+            {/* Rutas protegidas: requieren autenticación */}
+            <Route 
+              path="/process/review" 
+              element={
+                <ProtectedRoute>
+                  <ProcessReviewScreen />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/process/summary" 
+              element={
+                <ProtectedRoute>
+                  <ProcessSummaryScreen />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/devices" 
+              element={
+                <ProtectedRoute>
+                  <DevicesListScreen />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/devices/:id" 
+              element={
+                <ProtectedRoute>
+                  <DeviceDetailScreen />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/sync-status" 
+              element={
+                <ProtectedRoute>
+                  <SyncStatusScreen />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/users" 
+              element={
+                <ProtectedRoute>
+                  <UsersScreen />
+                </ProtectedRoute>
+              } 
+            />
+          </Routes>
+        </HashRouter>
+      </NetworkProvider>
     </AuthProvider>
   );
 }

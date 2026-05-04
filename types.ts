@@ -88,3 +88,93 @@ export interface ProcessResult {
   /** Mensaje informativo adicional */
   message?: string;
 }
+
+// ================================================================================
+// TIPOS PARA SISTEMA DE SINCRONIZACIÓN
+// ================================================================================
+
+/**
+ * Estado de sincronización del sistema
+ */
+export type SyncStatus = 
+  | 'idle'        // Sin actividad
+  | 'syncing'     // Sincronizando actualmente
+  | 'synced'      // Sincronización completada exitosamente
+  | 'error'       // Error en sincronización
+  | 'pending';    // Hay dispositivos pendientes por sincronizar
+
+/**
+ * Estado de un item en la cola de sincronización
+ */
+export type SyncQueueItemStatus = 
+  | 'pending'     // Esperando sincronización
+  | 'syncing'     // Sincronizando actualmente
+  | 'completed'   // Sincronizado exitosamente
+  | 'failed'      // Falló la sincronización
+  | 'retrying';   // Reintentando sincronización
+
+/**
+ * Item en la cola de sincronización
+ */
+export interface SyncQueueItem {
+  /** ID único del item en la cola */
+  id: string;
+  
+  /** Dispositivo local a sincronizar */
+  device: LocalDevice;
+  
+  /** Estado actual del item */
+  status: SyncQueueItemStatus;
+  
+  /** Número de intentos realizados */
+  attempts: number;
+  
+  /** Timestamp del último intento */
+  lastAttempt?: string;
+  
+  /** Mensaje de error si falló */
+  error?: string;
+  
+  /** Timestamp de cuando se agregó a la cola */
+  addedAt: string;
+}
+
+/**
+ * Resultado de un intento de sincronización
+ */
+export interface SyncResult {
+  /** Indica si fue exitoso */
+  success: boolean;
+  
+  /** Número de dispositivos sincronizados exitosamente */
+  syncedCount: number;
+  
+  /** Número de dispositivos que fallaron */
+  failedCount: number;
+  
+  /** Detalles de items que fallaron */
+  errors?: Array<{
+    cloudId: string;
+    error: string;
+  }>;
+  
+  /** Timestamp de la sincronización */
+  timestamp: string;
+}
+
+/**
+ * Historial de sincronización
+ */
+export interface SyncHistoryEntry {
+  /** ID único del registro */
+  id: string;
+  
+  /** Resultado de la sincronización */
+  result: SyncResult;
+  
+  /** Tipo de sincronización */
+  type: 'manual' | 'automatic';
+  
+  /** Timestamp */
+  timestamp: string;
+}

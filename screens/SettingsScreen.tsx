@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Wifi, Save, RefreshCw, Search, Home as HomeIcon, Users, LogOut } from 'lucide-react';
+import { Settings, Wifi, Save, RefreshCw, Search, Home as HomeIcon, Users, LogOut, ArrowLeft } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/Button';
 import { getServerIP, setServerIP } from '../constants';
@@ -111,46 +111,87 @@ export function SettingsScreen() {
 
   if (!isNative) {
     return (
-      <Layout title="Configuración">
-        <div className="p-6">
+      <Layout className="bg-white">
+        {/* Header */}
+        <header className="bg-primary pb-8 pt-12 px-6 rounded-b-[2.5rem] shadow-lg relative z-10">
+          <div className="flex items-center gap-4 mb-6">
+            <button
+              onClick={() => navigate('/home')}
+              className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 transition-colors backdrop-blur-sm"
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1">
+              <h1 className="text-white text-2xl font-bold">Configuración</h1>
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <main className="flex-1 px-6 py-6">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <p className="text-blue-800">
               ℹ️ La configuración de IP solo está disponible en la app móvil.
               En desarrollo web siempre usa localhost.
             </p>
           </div>
-        </div>
+        </main>
       </Layout>
     );
   }
 
   if (isLoading) {
     return (
-      <Layout title="Configuración">
-        <div className="p-6 flex items-center justify-center">
+      <Layout className="bg-white">
+        {/* Header */}
+        <header className="bg-primary pb-8 pt-12 px-6 rounded-b-[2.5rem] shadow-lg relative z-10">
+          <div className="flex items-center gap-4 mb-6">
+            <button
+              onClick={() => navigate('/home')}
+              className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 transition-colors backdrop-blur-sm"
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1">
+              <h1 className="text-white text-2xl font-bold">Configuración</h1>
+            </div>
+          </div>
+        </header>
+
+        {/* Loading */}
+        <main className="flex-1 flex items-center justify-center px-6 py-6">
           <p className="text-gray-600">Cargando configuración...</p>
-        </div>
+        </main>
       </Layout>
     );
   }
 
   return (
-    <Layout title="Configuración">
-      <div className="p-6 space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-3 text-blue-900">
-          <Settings className="w-8 h-8" />
-          <div>
-            <h2 className="text-xl font-bold">Configuración de Red</h2>
-            <p className="text-sm text-gray-600">Configura la IP del servidor backend</p>
+    <Layout className="bg-white">
+      {/* Header */}
+      <header className="bg-primary pb-8 pt-12 px-6 rounded-b-[2.5rem] shadow-lg relative z-10">
+        <div className="flex items-center gap-4 mb-6">
+          <button
+            onClick={() => navigate('/home')}
+            className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 transition-colors backdrop-blur-sm"
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <div className="flex-1">
+            <h1 className="text-white text-2xl font-bold">Configuración</h1>
+            <p className="text-white/80 text-sm mt-1">Configuración de red</p>
           </div>
+          <Settings className="w-8 h-8 text-white/80" />
         </div>
+      </header>
 
-        {/* Form */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
+      {/* Main Content */}
+      <main className="flex-1 overflow-y-auto px-6 py-6 pb-24 space-y-4">
+        {/* IP Input */}
+        <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-4">
           <div>
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
-              <Wifi className="w-4 h-4" />
+            <label className="flex items-center gap-2 text-sm font-bold text-gray-800 mb-3">
+              <Wifi className="w-5 h-5 text-primary" />
               IP del Servidor
             </label>
             <input
@@ -158,54 +199,44 @@ export function SettingsScreen() {
               value={serverIP}
               onChange={(e) => setServerIPState(e.target.value)}
               placeholder="192.168.1.100"
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-base font-medium"
             />
             <p className="text-xs text-gray-500 mt-2">
               Ingresa la dirección IP de tu PC en la red WiFi
             </p>
           </div>
 
-          {/* Instructions */}
-          <div className="bg-gray-50 rounded-lg p-4 text-sm space-y-2">
-            <p className="font-medium text-gray-700">📝 Para obtener la IP de tu PC:</p>
-            <ul className="list-disc list-inside space-y-1 text-gray-600 ml-2">
-              <li>Windows: Abre CMD y escribe <code className="bg-gray-200 px-1 rounded">ipconfig</code></li>
-              <li>Mac/Linux: Abre Terminal y escribe <code className="bg-gray-200 px-1 rounded">ifconfig</code></li>
-              <li>Busca la dirección IPv4 de tu adaptador WiFi</li>
-            </ul>
-          </div>
-
           {/* Message */}
           {message && (
-            <div className={`p-3 rounded-lg text-sm ${
+            <div className={`p-3 rounded-xl text-sm font-medium ${
               message.includes('✅') 
-                ? 'bg-green-50 text-green-800 border border-green-200'
+                ? 'bg-green-50 text-green-800 border-2 border-green-200'
                 : message.includes('❌') || message.includes('⚠️')
-                ? 'bg-red-50 text-red-800 border border-red-200'
-                : 'bg-blue-50 text-blue-800 border border-blue-200'
+                ? 'bg-red-50 text-red-800 border-2 border-red-200'
+                : 'bg-blue-50 text-blue-800 border-2 border-blue-200'
             }`}>
               {message}
             </div>
           )}
 
           {/* Buttons */}
-          <div className="space-y-3">
-            {/* Auto-discover button - destacado */}
+          <div className="space-y-3 pt-2">
+            {/* Auto-discover button */}
             <Button
               onClick={handleAutoDiscover}
               disabled={isSearching}
-              className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700"
+              className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 font-bold py-3.5 text-base"
             >
               <Search className="w-5 h-5" />
-              {isSearching ? 'Buscando servidor...' : '🔍 Buscar Servidor Automáticamente'}
+              {isSearching ? 'Buscando...' : 'Buscar Automáticamente'}
             </Button>
 
             {/* Save and Test buttons */}
-            <div className="flex gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <Button
                 onClick={handleSave}
                 disabled={isSaving}
-                className="flex-1 flex items-center justify-center gap-2"
+                className="flex items-center justify-center gap-2 font-bold py-3.5"
               >
                 <Save className="w-5 h-5" />
                 {isSaving ? 'Guardando...' : 'Guardar'}
@@ -213,7 +244,7 @@ export function SettingsScreen() {
               <Button
                 onClick={handleTestConnection}
                 variant="secondary"
-                className="flex items-center justify-center gap-2 px-6"
+                className="flex items-center justify-center gap-2 font-bold py-3.5"
               >
                 <RefreshCw className="w-5 h-5" />
                 Probar
@@ -222,24 +253,43 @@ export function SettingsScreen() {
           </div>
         </div>
 
-        {/* Info */}
+        {/* Instructions */}
+        <div className="bg-gray-50 rounded-xl border border-gray-200 p-5">
+          <p className="font-bold text-gray-800 mb-3">📝 Cómo obtener la IP de tu PC:</p>
+          <ul className="space-y-2 text-sm text-gray-700">
+            <li className="flex items-start gap-2">
+              <span className="text-primary font-bold">•</span>
+              <span><strong>Windows:</strong> Abre CMD y escribe <code className="bg-gray-200 px-2 py-0.5 rounded font-mono text-xs">ipconfig</code></span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-primary font-bold">•</span>
+              <span><strong>Mac/Linux:</strong> Abre Terminal y escribe <code className="bg-gray-200 px-2 py-0.5 rounded font-mono text-xs">ifconfig</code></span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="text-primary font-bold">•</span>
+              <span>Busca la dirección <strong>IPv4</strong> de tu adaptador WiFi</span>
+            </li>
+          </ul>
+        </div>
+
+        {/* Tips */}
         <div className="space-y-3">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4">
             <p className="text-sm text-green-800">
-              <strong>✨ Recomendado:</strong> Usa el botón "Buscar Servidor Automáticamente" para encontrar el servidor sin necesidad de ingresar la IP manualmente.
+              <strong className="font-bold">✨ Recomendado:</strong> Usa el botón "Buscar Automáticamente" para encontrar el servidor sin ingresar la IP manualmente.
             </p>
           </div>
           
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="bg-yellow-50 border-2 border-yellow-200 rounded-xl p-4">
             <p className="text-sm text-yellow-800">
-              <strong>⚠️ Importante:</strong> Asegúrate de que tu celular y tu PC estén conectados a la misma red WiFi.
+              <strong className="font-bold">⚠️ Importante:</strong> Asegúrate de que tu celular y tu PC estén en la misma red WiFi.
             </p>
           </div>
         </div>
-      </div>
+      </main>
 
       {/* Bottom Nav */}
-      <nav className="bg-white border-t border-gray-100 pt-3 pb-6 px-6 shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
+      <nav className="bg-white border-t border-gray-100 pt-3 pb-10 px-6 shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
         <div className="flex justify-around items-center">
           <button 
             onClick={() => navigate('/home')}

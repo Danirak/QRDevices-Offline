@@ -38,7 +38,7 @@ export const DevicesListScreen: React.FC = () => {
       </div>
 
       {/* Bottom Nav */}
-      <nav className="bg-white border-t border-gray-100 pt-3 pb-6 px-6 shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
+      <nav className="bg-white border-t border-gray-100 pt-3 pb-10 px-6 shadow-[0_-5px_20px_rgba(0,0,0,0.02)]">
         <div className="flex justify-around items-center">
           <button 
             onClick={() => navigate('/home')}
