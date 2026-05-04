@@ -22,3 +22,43 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android / Capacitor
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/gradle.properties
+android/app/release/
+*.apk
+*.aab
+*.keystore
+
+# iOS
+ios/App/build/
+ios/App/Pods/
+*.ipa
+
+# Capacitor
+.capacitor/
+ios/App/App/public/
+android/app/src/main/assets/public/
+
+# Backend
+backend/node_modules/
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+
+# Tests
+coverage/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
